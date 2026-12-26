@@ -12,7 +12,7 @@ self.fetch=async(u,o)=>{
   const body=b[0]===0x1f&&b[1]===0x8b?new Response(b).body.pipeThrough(new DecompressionStream("gzip")):b;
   return new Response(body,{headers:{"content-type":"application/wasm"}});
 };
-let py,F={},pandas;
+let py,F={},pandas,plot;
 const call=(f,...a)=>JSON.parse(F[f](...a));
 const todo={
   async init(){
@@ -20,9 +20,14 @@ const todo={
     py=await loadPyodide({indexURL:base,packageBaseUrl:base});
     const r=await net(new URL("run.py",import.meta.url));if(!r.ok)throw Error("run.py "+r.status);
     py.runPython(await r.text());
-    for(const k of["free","check","setup_pandas"])F[k]=py.globals.get(k);
+    for(const k of["free","check","setup_pandas","setup_plot"])F[k]=py.globals.get(k);
   },
   async pandas(){pandas=pandas||py.loadPackage("pandas",{messageCallback(){}}).then(()=>{F.setup_pandas()});try{await pandas}catch(e){pandas=null;throw e}},
+  async plot(){plot=plot||(async()=>{
+    const [r]=await Promise.all([net(new URL("NanumGothic.ttf",import.meta.url)),py.loadPackage("matplotlib",{messageCallback(){}})]);
+    if(!r.ok)throw Error("font "+r.status);
+    py.FS.writeFile("/tmp/NanumGothic.ttf",new Uint8Array(await r.arrayBuffer()));F.setup_plot("/tmp/NanumGothic.ttf");
+  })();try{await plot}catch(e){plot=null;throw e}},
   free:m=>call("free",m.code,m.pre,m.stdin||""),
   check:m=>{const t=py.toPy(m.tests);try{return call("check",m.code,m.ans,t,m.pre)}finally{t.destroy()}}
 };

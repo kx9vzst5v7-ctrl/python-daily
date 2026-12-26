@@ -110,36 +110,78 @@ def execute(code, pre="", stdin=""):
     return ns, out.getvalue(), val, None
 
 
+def figures():
+    """그린 그래프를 PNG로 바꿔 돌려주고 닫는다"""
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return []
+    import base64
+    imgs = []
+    for n in plt.get_fignums()[:6]:
+        b = io.BytesIO()
+        plt.figure(n).savefig(b, format="png", dpi=110, bbox_inches="tight")
+        imgs.append(base64.b64encode(b.getvalue()).decode())
+    plt.close("all")
+    return imgs
+
+
 def tidy(s):
     return "\n".join(x.rstrip() for x in s.strip().split("\n"))
 
 
 def free(code, pre="", stdin=""):
     ns, out, val, e = execute(code, pre, stdin)
-    return json.dumps({"out": out, "err": e, "val": None if val is None else view(val)}, ensure_ascii=False)
+    imgs = figures()
+    if type(val).__module__.startswith("matplotlib") or isinstance(val, (list, tuple)) and val and type(val[0]).__module__.startswith("matplotlib"):
+        val = None
+    return json.dumps({"out": out, "err": e, "imgs": imgs, "val": None if val is None else view(val)}, ensure_ascii=False)
+
+
+def run_tests(ns, tests):
+    got = []
+    for t in tests:
+        try:
+            with contextlib.redirect_stdout(Out()):
+                got.append((eval(compile(t, "<test>", "eval"), ns), None))
+        except BaseException as x:
+            got.append((None, err(x)))
+    return got
 
 
 def check(code, ans, tests, pre=""):
+    figures()
     ns, out, _, e = execute(code, pre)
     if e:
-        return json.dumps({"out": out, "err": e, "ok": False}, ensure_ascii=False)
+        return json.dumps({"out": out, "err": e, "ok": False, "imgs": figures()}, ensure_ascii=False)
+    # 정답 코드를 실행하기 전에 내 결과와 그래프를 먼저 챙긴다
+    mine = run_tests(ns, tests)
+    imgs = figures()
     good, want, _, e2 = execute(ans, pre)
     assert e2 is None, e2
     if not tests:
-        return json.dumps({"ok": tidy(out) == tidy(want), "out": out, "want": want}, ensure_ascii=False)
+        return json.dumps({"ok": tidy(out) == tidy(want), "out": out, "want": want, "imgs": imgs}, ensure_ascii=False)
     res = []
-    for t in tests:
-        w = eval(t, good)
-        try:
-            o = Out()
-            with contextlib.redirect_stdout(o):
-                m = eval(compile(t, "<test>", "eval"), ns)
+    for t, (m, x), (w, _) in zip(tests, mine, run_tests(good, tests)):
+        if x:
+            res.append({"t": t, "ok": False, "err": x, "want": view(w)})
+        else:
             res.append({"t": t, "ok": same(m, w), "mine": view(m), "want": view(w)})
-        except BaseException as x:
-            res.append({"t": t, "ok": False, "err": err(x), "want": view(w)})
-    return json.dumps({"ok": all(r["ok"] for r in res), "out": out, "res": res}, ensure_ascii=False)
+    figures()
+    return json.dumps({"ok": all(r["ok"] for r in res), "out": out, "res": res, "imgs": imgs}, ensure_ascii=False)
 
 
 def setup_pandas():
     import pandas as pd
     pd.set_option("display.unicode.east_asian_width", True, "display.width", 200)
+
+
+def setup_plot(font):
+    import os, warnings
+    os.environ["MPLBACKEND"] = "agg"
+    import matplotlib
+    from matplotlib import font_manager
+    import matplotlib.pyplot as plt
+    font_manager.fontManager.addfont(font)
+    plt.rcParams.update({"font.family": ["NanumGothic", "DejaVu Sans"], "axes.unicode_minus": False, "figure.figsize": (6, 3.8), "font.size": 12, "axes.spines.top": False, "axes.spines.right": False, "axes.prop_cycle": matplotlib.cycler(color=["#1f5eff", "#8c8f99", "#0b2a7a", "#8fb0ff"])})
+    warnings.filterwarnings("ignore", message=".*non-interactive.*")
+    warnings.filterwarnings("ignore", category=matplotlib.MatplotlibDeprecationWarning)
