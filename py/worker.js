@@ -1,7 +1,7 @@
 // 브라우저 안에서 파이썬(Pyodide)을 돌리는 작업자. 오래 걸리는 코드는 화면 쪽에서 이 작업자를 끝낸다
 import {loadPyodide} from "./pyodide.mjs";
 // 용량을 줄이려고 실행 파일은 압축해 두고 받을 때 푼다
-const net=self.fetch.bind(self);
+const net=self.fetch.bind(self),V=self.location.search;
 self.fetch=async(u,o)=>{
   const s=String(u?.url||u);
   if(!s.endsWith("pyodide.asm.wasm"))return net(u,o);
@@ -17,8 +17,8 @@ const call=(f,...a)=>JSON.parse(F[f](...a));
 const todo={
   async init(){
     const base=new URL("./",import.meta.url).href;
-    py=await loadPyodide({indexURL:base,packageBaseUrl:base});
-    const r=await net(new URL("run.py",import.meta.url));if(!r.ok)throw Error("run.py "+r.status);
+    py=await loadPyodide({indexURL:base,packageBaseUrl:base,lockFileURL:base+"pyodide-lock.json"+V});
+    const r=await net(new URL("run.py"+V,import.meta.url));if(!r.ok)throw Error("run.py "+r.status);
     py.runPython(await r.text());
     for(const k of["free","check","setup_pandas","setup_plot"])F[k]=py.globals.get(k);
   },

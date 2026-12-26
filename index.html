@@ -157,7 +157,7 @@ footer .muted{margin-top:6px}
 </nav>
 <script>
 {
-const SITE="";
+const SITE="",PYV="aa0045c1";
 const DATA={"DAYS":[{"n":1,"t":"변수와 출력","a":1,"c":[0,1,2,3],"q":[0,1,2,3],"l":[0,1]},
 {"n":2,"t":"숫자와 연산","a":1,"c":[4,5,6,7],"q":[4,5,6,7],"l":[2,3]},
 {"n":3,"t":"문자열","a":1,"c":[8,9,10,11],"q":[8,9,10,11],"l":[4,5]},
@@ -697,7 +697,7 @@ function call(o){return new Promise((ok,no)=>{const id=++mid;wait[id]={ok,no};wk
 function openPy(){
   if(!ready){
     ready=new Promise((ok,no)=>{
-      try{wk=new Worker(new URL("py/worker.js",document.baseURI),{type:"module"})}catch(e){no(Error("LOAD"));return}
+      try{wk=new Worker(new URL("py/worker.js?v="+PYV,document.baseURI),{type:"module"})}catch(e){no(Error("LOAD"));return}
       wk.onerror=()=>{stopPy("LOAD");no(Error("LOAD"))};
       wk.onmessage=({data:m})=>{const w=wait[m.id];if(!w)return;delete wait[m.id];m.e?w.no(Error(m.e)):w.ok(m.r)};
       call({do:"init"}).then(ok,e=>{console.error(e);no(Error("LOAD"))});
