@@ -587,7 +587,9 @@ const uses=(s,n)=>new RegExp("\\b"+n+"\\b").test(s);
 const TN={cust:"고객",trx:"거래",card:"카드 사용",camp:"광고 실험"};
 // s에 이름이 나오는 표만 보여 준다. 표는 [열, 행, 전체 행 수]
 const tables=(s,open)=>Object.entries(TBL).filter(([n])=>!s||uses(s,n)).map(([n,[c,r,all]])=>`<details${open?" open":""}><summary>${n} (${TN[n]}) ${all||r.length}행${all?`, 앞의 ${r.length}행`:""}</summary>${grid(c,r," lim")}</details>`).join("");
-const preFor=s=>{const l=Object.keys(PRE).filter(n=>uses(s,n));return l.length?"import pandas as pd\n"+l.map(n=>PRE[n]).join("\n"):""};
+// own이 참이면 코드에서 같은 이름을 직접 만든 표는 넣지 않는다
+const makes=(s,n)=>new RegExp("^[ \\t]*([\\w \\t]+,)*[ \\t]*"+n+"[ \\t]*(,[\\w \\t,]*)?=(?!=)|\\bfor\\b[^\\n]*\\b"+n+"\\b[^\\n]*\\bin\\b|\\b(def|class|as)\\s+"+n+"\\b","m").test(s);
+const preFor=(s,own)=>{const l=Object.keys(PRE).filter(n=>uses(s,n)&&!(own&&makes(s,n)));return l.length?"import pandas as pd\n"+l.map(n=>PRE[n]).join("\n"):""};
 const doneHTML=(n,p,b)=>`<div class="done"><div class="num">${n}</div><p>${p}</p>${b?`<div class="row">${b}</div>`:""}</div>`;
 
 // ---- 첫 화면
@@ -831,7 +833,7 @@ async function runCode(){
   busy=true;btn.disabled=true;
   try{
     if(L===null){
-      const pre=usesPd(c)?preFor(c):"",r=await exec({do:"free",code:c,pre,stdin:document.getElementById("stdin").value},say);
+      const pre=preFor(c,!usesPd(c)),r=await exec({do:"free",code:c,pre,stdin:document.getElementById("stdin").value},say);
       if(o.isConnected)o.innerHTML=(r.err?errHTML(r.err):"")+printed(r.out)+figs(r)+(r.val?`<p class="muted" style="margin-top:14px">마지막 줄의 값</p>${val(r.val)}`:"")||`<p class="muted" style="margin-top:12px">끝까지 실행했어요. 화면에 보이려면 print()를 써 보세요.</p>`;
     }else{
       const x=LABS[L],r=await exec({do:"check",code:c,ans:x.ans,tests:x.tests,pre:x.d?preFor(x.ans+x.q+c):""},say);
