@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>파이썬 데일리</title>
-<meta name="description" content="파이썬을 35일 동안 다시 배우는 페이지입니다. 요약 카드를 읽고 문제로 확인한 뒤, 브라우저 안에서 파이썬 코드를 직접 짜고 실행해 채점합니다. 기초 문법, pandas 데이터 분석, 그래프, 코딩테스트 기초를 다룹니다. 흰 바탕에 파란 도장이 찍히는 도장판이 첫 화면입니다.">
+<meta name="description" content="파이썬을 35일 동안 다시 배우는 페이지입니다. 요약 카드를 읽고 문제로 확인한 뒤, 브라우저 안에서 파이썬 코드를 직접 짜고 실행해 채점합니다. 기초 문법, pandas 데이터 분석, 그래프, 코딩테스트 기초를 다룹니다. 첫 화면에서 오늘 할 내용과 배울 내용을 보고 시작하며, 하루를 마치면 도장판에 파란 도장이 찍힙니다.">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="파이썬 데일리">
 <link rel="manifest" href="manifest.webmanifest">
@@ -137,11 +137,14 @@ footer .muted{margin-top:6px}
 .stamps{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 2px}.stamps button{width:44px;height:44px}
 @media(max-width:379px){.stamps button{width:42px;height:42px}}
 .fig{display:block;width:100%;max-width:560px;height:auto}
+.dl{display:flex;justify-content:space-between;align-items:center;gap:12px}.deck.fin{margin-bottom:26px}#app>.deck+h2,#app>.steps+h2{margin-top:26px}#app>.deck+h2+.steps{margin-top:0}.topics li>span{flex:1}
+/* 도장 찍히는 동안 화면이 옆으로 밀리지 않게 */
+#app{overflow-x:clip}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<h1>파이썬 도장판</h1>
+<h1>파이썬 데일리</h1>
 <button id="run-btn">실행창</button>
 </div></header>
 <main class="wrap" id="app"><p class="muted">불러오는 중</p></main>
@@ -557,7 +560,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const app=document.getElementById("app");
 const areaOf=d=>DAYS[d-1].a;
-let view="today",sel=null,run=null,labs=null,card=null,focus=false,stamped=null;
+let view="today",sel=null,run=null,labs=null,card=null,focus=false,fresh=null;
 
 // ---- 진도. 하루는 요약 읽기, 확인 문제, 코드 짜기로 되어 있고 셋을 마치면 도장을 찍는다
 const cur=()=>{for(let n=1;n<=N;n++)if(!S.done[n])return n;return N};
@@ -574,7 +577,7 @@ function questions(n){
   return t.qs;
 }
 const status=n=>{const p=DAYS[n-1],t=D(n),q=questions(n);return {r:t.read.length,R:p.c.length,q:q.filter(k=>k in t.ck).length,Q:q.length,l:p.l.filter(i=>t.lab[i]).length,L:p.l.length}};
-function finish(n){const s=status(n);if(s.r>=s.R&&s.q>=s.Q&&s.l>=s.L&&!S.done[n]){S.done[n]=today();sel=n}save()}
+function finish(n){const s=status(n);if(s.r>=s.R&&s.q>=s.Q&&s.l>=s.L&&!S.done[n]){S.done[n]=today();sel=fresh=n}save()}
 
 const BACK=`<svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const icon=ok=>`<svg width="20" height="20" viewBox="0 0 20 20" role="img" aria-label="${ok?"정답":"내가 고른 답"}"><path d="${ok?"M3 11l5 5L17 4":"M4 4l12 12M16 4L4 16"}" fill="none" stroke="${ok?"#fff":"#b98a97"}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -592,28 +595,31 @@ const makes=(s,n)=>new RegExp("^[ \\t]*([\\w \\t]+,)*[ \\t]*"+n+"[ \\t]*(,[\\w \
 const preFor=(s,own)=>{const l=Object.keys(PRE).filter(n=>uses(s,n)&&!(own&&makes(s,n)));return l.length?"import pandas as pd\n"+l.map(n=>PRE[n]).join("\n"):""};
 const doneHTML=(n,p,b)=>`<div class="done"><div class="num">${n}</div><p>${p}</p>${b?`<div class="row">${b}</div>`:""}</div>`;
 
-// ---- 첫 화면
-function stamps(){
-  const c=day(),was=stamped;stamped=new Set(Object.keys(S.done));
-  return `<div class="stamps">${DAYS.map((p,i)=>{const n=i+1,ok=!!S.done[n],x=(ok?"ok":"")+(n===c?" now":"");return `<button data-day="${n}" class="${x}${ok&&was&&!was.has(String(n))?" pop":""}" style="--r:${[-8,5,-3,9,-6,4][i%6]}deg" aria-label="${n}일차 ${esc(p.t)}${ok?", 완료":""}"${n===c?' aria-current="true"':""}>${n}</button>`}).join("")}</div>`;
-}
+// ---- 첫 화면: 오늘 할 내용, 배울 내용, 공부 시작 순서
 function renderToday(){
-  const n=day(),p=DAYS[n-1],s=status(n),t=D(n),all=Object.keys(S.done).length;
+  const n=day(),p=DAYS[n-1],s=status(n),t=D(n),ok=!!S.done[n],all=Object.keys(S.done).length,nx=cur();
+  const past=p.r?DAYS.slice(p.r[0]-1,p.r[1]).filter(d=>d.c.length):DAYS.slice(0,n-1).filter(d=>d.c.length);
   const step=s.r<s.R?"cards":s.q<s.Q?"dayq":"dayl",began=s.r+s.q+s.l>0;
-  const need=[s.R&&`요약 ${s.R}장`,`문제 ${s.Q}개`,`코드 짜기 ${s.L}개`].filter(Boolean).join(", ");
-  const li=(k,K,h)=>K?`<li class="${k>=K?"ok":""}"><div>${h}</div><small class="muted">${k}/${K}</small></li>`:"";
-  const nx=cur();
-  app.innerHTML=stamps()+(S.done[n]?`<div class="deck"><span class="d">Day ${n}</span><b>${esc(p.t)} 완료!</b><span class="muted">${all===N?`${N}일을 모두 마쳤어요. 정말 잘했어요.`:`다음은 Day ${nx}. ${esc(DAYS[nx-1].t)}`}</span>${all===N?"":`<button class="btn pri" data-day="${nx}" data-top>Day ${nx} 열기</button>`}</div>`
-   :`<div class="deck"><span class="d">Day ${n}, ${AREA[p.a]}</span><b>${esc(p.t)}</b><span class="muted">${need}를 마치면 도장을 찍어요</span><button class="btn pri" data-go="${step}">${!began?"공부 시작":{cards:"이어서 읽기",dayq:"문제 풀기",dayl:"코드 짜기"}[step]}</button></div>`)
-  +`<ol class="steps${s.R?"":" two"}">${li(s.r,s.R,"요약 읽기")}${li(s.q,s.Q,"확인 문제")}${li(s.l,s.L,"코드 짜기")}</ol>`
-  +(p.c.length?`<h2>배울 내용</h2><ul class="topics">${p.c.map((i,j)=>`<li><button class="lk" data-card="${i}">${esc(CARDS[i].t)}</button><small class="muted">${t.read.includes(i)?"읽음":""}</small></li>`).join("")}</ul>`:"")
-  +(S.done[n]?`<div class="row">${p.c.length?`<button class="btn" data-again="q">문제 다시 풀기</button>`:""}<button class="btn" data-again="l">코드 다시 짜기</button></div>`:"")
-  +`<div class="row"><button class="btn" data-go="plan">전체 일정 보기</button></div>`
-  +(all?"":`<p class="muted" style="margin-top:16px">배운 적이 있는 내용이면 도장판에서 원하는 날을 눌러 바로 시작해도 돼요.</p>`);
+  const li=(k,K,h,u)=>K?`<li class="${k>=K?"ok":""}"><div>${h}</div><small class="muted">${k>=K?"완료":k?`${k}/${K}`:K+u}</small></li>`:"";
+  app.innerHTML=`<div class="deck"><div class="dl"><span class="d">Day ${n}, ${AREA[p.a]}</span><button class="lk2" data-go="stamps">도장판 보기</button></div><b>${esc(p.t)}${ok?" 완료!":""}</b></div>`
+  +`<h2>${ok?`Day ${n}에 한`:n===nx?"오늘 할":`Day ${n}에 할`} 내용</h2><ol class="steps${s.R?"":" two"}">${li(s.r,s.R,"요약 읽기","장")}${li(s.q,s.Q,"확인 문제","개")}${li(s.l,s.L,"코드 짜기","개")}</ol>`
+  +(p.c.length?`<h2>${ok?"배운":"배울"} 내용</h2><ul class="topics">${p.c.map(i=>`<li><button class="lk" data-card="${i}">${esc(CARDS[i].t)}</button><small class="muted">${t.read.includes(i)?"읽음":""}</small></li>`).join("")}</ul>`
+   :`<h2>${ok?"복습한":"복습할"} 내용</h2><ul class="topics">${[...new Set(past.map(d=>d.a))].map(a=>{const l=past.filter(d=>d.a===a);return `<li><span>${AREA[a]}</span><small class="muted">Day ${l[0].n}${l.length>1?`~${l.at(-1).n}`:""}</small></li>`}).join("")}</ul>${p.r?`<p class="muted" style="margin-top:10px">틀린 적이 있거나 아직 안 푼 문제가 먼저 나와요.</p>`:""}`)
+  +(all?"":`<p class="muted" style="margin-top:16px">배운 적이 있는 내용이면 도장판에서 다른 날을 골라도 돼요.</p>`)
+  +(ok?`<div class="row">${p.c.length?`<button class="btn" data-again="q">문제 다시 풀기</button>`:""}<button class="btn" data-again="l">코드 다시 짜기</button></div>${all===N?"":`<div class="row"><button class="btn pri" data-day="${nx}">Day ${nx}로 가기</button></div>`}`
+   :`<div class="row"><button class="btn pri" id="start" data-go="${step}">${!began?"공부 시작":{cards:"이어서 읽기",dayq:"문제 풀기",dayl:"코드 짜기"}[step]}</button></div>`);
+}
+// ---- 도장판: 하루를 마치면 이 화면에서 도장이 찍힌다. 날짜를 누르면 그날 첫 화면이 열린다
+function renderStamps(){
+  const c=day(),p=DAYS[c-1],nx=cur(),all=Object.keys(S.done).length,just=fresh;fresh=null;
+  app.innerHTML=(just?`<div class="deck fin"><span class="d">Day ${just}</span><b>${esc(p.t)} 완료!</b><span class="muted">${all===N?`${N}일을 모두 마쳤어요. 정말 잘했어요.`:"오늘 도장을 찍었어요."}</span></div>`:`<p class="muted" style="margin-bottom:18px">날짜를 누르면 그날 할 내용을 볼 수 있어요.</p>`)
+  +`<div class="stamps">${DAYS.map((p,i)=>{const n=i+1,ok=!!S.done[n];return `<button data-day="${n}" class="${ok?"ok":""}${n===c?" now":""}${n===just?" pop":""}" style="--r:${[-8,5,-3,9,-6,4][i%6]}deg" aria-label="${n}일차 ${esc(p.t)}${ok?", 완료":""}"${n===c?' aria-current="true"':""}>${n}</button>`}).join("")}</div>`
+  +(all===N?"":`<p class="muted">다음은 Day ${nx}. ${esc(DAYS[nx-1].t)}</p>`)
+  +`<div class="row"><button class="btn" data-go="plan">전체 일정 보기</button>${all===N?"":`<button class="btn pri" data-day="${nx}">Day ${nx} 보기</button>`}</div>`;
 }
 function renderPlan(){
   let a=0;
-  app.innerHTML=`<p class="muted">하루를 빠뜨려도 괜찮아요. 멈춘 날부터 이어져요.</p>${DAYS.map(p=>`${p.a!==a?`${a?"</ul>":""}<h2>${AREA[a=p.a]}</h2><ul class="topics">`:""}<li><button class="lk" data-day="${p.n}" data-top>Day ${p.n}. ${esc(p.t)}</button><small class="muted">${S.done[p.n]?"완료":p.n===cur()?"지금":""}</small></li>`).join("")}</ul>`;
+  app.innerHTML=`<p class="muted">하루를 빠뜨려도 괜찮아요. 멈춘 날부터 이어져요.</p>${DAYS.map(p=>`${p.a!==a?`${a?"</ul>":""}<h2>${AREA[a=p.a]}</h2><ul class="topics">`:""}<li><button class="lk" data-day="${p.n}">Day ${p.n}. ${esc(p.t)}</button><small class="muted">${S.done[p.n]?"완료":p.n===cur()?"지금":""}</small></li>`).join("")}</ul>`;
 }
 
 // ---- 요약 카드
@@ -635,8 +641,9 @@ function renderCards(){
     let d=0;app.innerHTML=head+l.map((i,j)=>`${CARDS[i].day!==d?`${d?"</ul>":""}<h2>Day ${d=CARDS[i].day}. ${esc(DAYS[d-1].t)}</h2><ul class="topics">`:""}<li><button class="lk" data-ci="${j}">${esc(CARDS[i].t)}</button></li>`).join("")+"</ul>";return;
   }
   if(card.i>=n){
+    if(fresh)return go("stamps");
     const s=status(day());
-    app.innerHTML=head+doneHTML("다 읽었어요",s.q<s.Q?"이제 문제로 확인해 보세요.":"확인 문제도 끝났어요.",`<button class="btn" data-ci="0">처음부터 다시</button>${s.q<s.Q?`<button class="btn pri" data-go="dayq">문제 풀기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`}`);return;
+    app.innerHTML=head+doneHTML("다 읽었어요",s.q<s.Q?"이제 문제로 확인해 보세요.":"확인 문제도 끝났어요.",`<button class="btn" data-ci="0">처음부터 다시</button>${s.q<s.Q?`<button class="btn pri" data-go="dayq">문제 풀기</button>`:`<button class="btn pri" data-go="today">처음 화면으로</button>`}`);return;
   }
   const last=card.i+1===n;
   app.innerHTML=head+`<div class="prog">${n<=12?`<div class="segs">${l.map((_,j)=>`<i class="${j<=card.i?"on":""}"></i>`).join("")}</div>`:`<div class="bar"><i style="width:${Math.round((card.i+1)/n*100)}%"></i></div>`}<span class="muted">${card.i+1} / ${n}</span></div>${cardHTML(l[card.i])}
@@ -675,9 +682,10 @@ function renderRun(){
   const n=run.list.length,k=run.k;focus=run.i<n;
   if(focus){app.innerHTML=fbar(run.i+1,n,k==="day"?"today":k==="wrong"?"wrong":"quiz")+qHTML(run.list[run.i],k);return}
   if(k==="day"){
+    if(fresh)return go("stamps");
     const t=D(day()),s=status(day());
-    app.innerHTML=doneHTML(`${run.list.filter(i=>t.ck[i]).length} / ${n}`,day()===N?"종합 점검 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.":"확인 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.",s.l<s.L?`<button class="btn" data-go="today">나중에 하기</button><button class="btn pri" data-go="dayl">코드 짜기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`);
-  }else if(k==="wrong")app.innerHTML=doneHTML(S.wrong.length?`오답 ${S.wrong.length}개 남음`:"오답을 모두 풀었어요",S.wrong.length?"틀린 문제만 다시 풀어 볼까요?":"맞힌 문제는 오답 노트에서 빠졌어요.",S.wrong.length?`<button class="btn pri" data-quiz="wrong">남은 오답 풀기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`);
+    app.innerHTML=doneHTML(`${run.list.filter(i=>t.ck[i]).length} / ${n}`,day()===N?"종합 점검 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.":"확인 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.",s.l<s.L?`<button class="btn" data-go="today">나중에 하기</button><button class="btn pri" data-go="dayl">코드 짜기</button>`:`<button class="btn pri" data-go="today">처음 화면으로</button>`);
+  }else if(k==="wrong")app.innerHTML=doneHTML(S.wrong.length?`오답 ${S.wrong.length}개 남음`:"오답을 모두 풀었어요",S.wrong.length?"틀린 문제만 다시 풀어 볼까요?":"맞힌 문제는 오답 노트에서 빠졌어요.",S.wrong.length?`<button class="btn pri" data-quiz="wrong">남은 오답 풀기</button>`:`<button class="btn pri" data-go="today">처음 화면으로</button>`);
   else app.innerHTML=doneHTML("끝까지 풀었어요",`${n}문제 중 ${run.list.filter(i=>S.qlog[i]?.ok).length}개를 맞혔어요.`,`<button class="btn pri" data-go="quiz">문제 목록으로</button>`);
 }
 function renderQuiz(){
@@ -800,7 +808,7 @@ function renderLab(){
   if(!labs){
     let d=0;app.innerHTML=`<p class="muted">코드를 직접 쓰고 실행하면 정답 코드와 결과를 비교해 줘요. 다르게 써도 결과가 같으면 맞아요.</p>${LIMIT}<div class="row"><button class="btn" data-go="free">실행창 열기</button></div>${LABS.map((x,i)=>`${x.day!==d?`${d?"</ul>":""}<h2>Day ${d=x.day}. ${esc(DAYS[d-1].t)}</h2><ul class="topics">`:""}<li class="mk"><span>${esc(x.q)}${S.lab.done[i]?`<small style="color:var(--deep)">성공</small>`:""}</span><button class="btn" data-lab="${i}" aria-label="${i+1}번 풀기">풀기</button></li>`).join("")}</ul>`;return;
   }
-  if(labs.i>=labs.list.length){app.innerHTML=doneHTML("코드 짜기를 마쳤어요",S.done[day()]?"오늘 도장을 찍었어요.":"아직 남은 순서가 있어요. 도장판에서 확인해 보세요.",`<button class="btn pri" data-go="today">도장판 보기</button>`);return}
+  if(labs.i>=labs.list.length){if(fresh)return go("stamps");app.innerHTML=doneHTML("코드 짜기를 마쳤어요",S.done[day()]?`Day ${day()}는 도장을 찍은 날이에요.`:"아직 남은 순서가 있어요.",`<button class="btn pri" data-go="today">${S.done[day()]?"처음 화면으로":"남은 순서 보기"}</button>`);return}
   focus=true;const i=labs.list[labs.i],x=LABS[i];
   const ex=x.tests.length?x.ex&&/\(/.test(x.ex.t)&&!/plt\./.test(x.ex.t)?`<div class="box"><small class="muted">예시</small><pre>${esc(x.ex.t)}\n→ ${esc(x.ex.want.text)}</pre></div>`:"":`<div class="box"><small class="muted">이렇게 나와야 해요</small><pre>${esc(x.want)}</pre></div>`;
   app.innerHTML=fbar(labs.i+1,labs.list.length,labs.day?"today":"lab")+`<div class="tools"><span>Day ${x.day}. ${esc(DAYS[x.day-1].t)}</span><button data-lhint>힌트 보기</button><button data-lans>정답 보기</button></div><div class="qc"><div class="qt">${esc(x.q)}</div></div><p class="note" id="lh" hidden style="margin-top:14px"></p>${ex}${x.d?`<p class="muted" style="margin-top:14px">아래 표는 이미 만들어져 있어서 이름만 쓰면 돼요.</p>${tables(x.ans+x.q,true)}`:""}${editor(S.lab.src[i]??x.start,`<div class="row"><button class="btn" data-reset>처음 코드로</button><button class="btn pri" data-run style="flex-grow:2">실행하고 채점하기</button></div>`)}${labs.day&&!D(day()).lab[i]?`<div class="row" style="margin-top:10px"><button class="lk2" data-skip>이 문제 건너뛰기</button></div>`:""}`;
@@ -849,19 +857,20 @@ async function runCode(){
 }
 
 // ---- 화면 전환
-const TITLE={today:"파이썬 도장판",cards:"요약 카드",quiz:"문제 풀기",wrong:"오답 노트",plan:"전체 일정",lab:"코드 직접 짜기",free:"실행창"};
+const TITLE={today:"파이썬 데일리",stamps:"도장판",cards:"요약 카드",quiz:"문제 풀기",wrong:"오답 노트",plan:"전체 일정",lab:"코드 직접 짜기",free:"실행창"};
 function stats(){
   document.body.classList.toggle("focus",focus);document.querySelector("header").hidden=focus;document.querySelector("nav").hidden=focus;
-  document.getElementById("foot").hidden=view!=="today";document.querySelector("h1").textContent=TITLE[view];
+  document.getElementById("foot").hidden=view!=="stamps";document.querySelector("h1").textContent=TITLE[view];
   document.getElementById("sDone").textContent=Object.keys(S.done).length+"/"+N;document.getElementById("sLab").textContent=Object.keys(S.lab.done).length+"/"+LABS.length;document.getElementById("sWrong").textContent=S.wrong.length;
 }
 function render(){
   focus=false;
-  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===({plan:"today",lab:"quiz",free:"quiz"}[view]||view)));
-  ({today:renderToday,plan:renderPlan,cards:renderCards,quiz:renderQuiz,wrong:renderWrong,lab:renderLab,free:renderFree})[view]();stats();
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===({plan:"today",stamps:"today",lab:"quiz",free:"quiz"}[view]||view)));
+  ({today:renderToday,stamps:renderStamps,plan:renderPlan,cards:renderCards,quiz:renderQuiz,wrong:renderWrong,lab:renderLab,free:renderFree})[view]();stats();
 }
 function go(v,keep){
   if(!keep){run=null;labs=null}
+  if(v==="today"&&fresh)v="stamps"; // 마치고 바로 나가도 도장 찍는 화면을 거친다
   if(v==="dayq"){v="quiz";startRun("day")}
   if(v==="dayl"){const n=day(),l=DAYS[n-1].l,k=l.findIndex(i=>!D(n).lab[i]);v="lab";labs={day:true,list:l,i:Math.max(0,k)}}
   if(v==="cards"&&!keep)openCards("day");
@@ -875,7 +884,7 @@ document.getElementById("run-btn").addEventListener("click",()=>go("free"));
 app.addEventListener("click",e=>{
   const at=k=>{const b=e.target.closest(`[data-${k}]`);return b&&(b.dataset[k]||"1")};let v;
   if(v=at("go")){if(v==="back"){const h=held;card=h.card;run=h.run;labs=h.labs;if(run&&S.qlog[run.list[run.i]]&&h.view!=="cards")run.i++;go(h.view,true)}else go(v);return}
-  if(v=at("day")){sel=+v;if(at("top")||view!=="today")go("today");else render();return}
+  if(v=at("day")){sel=+v;go("today");return}
   if(at("run")){runCode();return}
   if(v=at("key")){pressKey(+v);return}
   if(at("reset")){if(view==="free")S.free="# 새 코드\n";else delete S.lab.src[labs.list[labs.i]];save();render();return}
